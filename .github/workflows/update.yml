@@ -1,0 +1,25 @@
+name: Update ISP lists
+on:
+  schedule:
+    - cron: "17 19 * * *"   # 02:17 Asia/Ho_Chi_Minh
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update-lists
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 build_lists.py
+      - name: Commit if changed
+        run: |
+          # GitHub pauses schedules after 60 days without commits
+          if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2592000 ]; then date -u +%F > last-check.txt; fi
+          git add -- *.txt
+          git diff --cached --quiet && { echo "No change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update ISP lists"
+          git push
